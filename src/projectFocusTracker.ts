@@ -2,11 +2,10 @@ import * as vscode from 'vscode';
 import { TimerManager } from './timer/timerManager.js';
 import { StorageManager } from './storage/store.js';
 
+/** Accumulates focus time per workspace folder name only when a work cycle completes. */
 export class ProjectFocusTracker implements vscode.Disposable {
   private storage: StorageManager;
   private currentProject = '';
-  private lastTimeLeft = 0;
-  private wasRunning = false;
   private subscriptions: vscode.Disposable[] = [];
 
   constructor(timer: TimerManager, storage: StorageManager) {
@@ -14,20 +13,14 @@ export class ProjectFocusTracker implements vscode.Disposable {
 
     this.updateProject();
     this.subscriptions.push(
-      timer.onDidChangeState((state) => {
-        if (state.status === 'running') {
-          if (this.wasRunning && this.currentProject && this.lastTimeLeft > 0) {
-            const elapsed = this.lastTimeLeft - state.timeLeft;
-            if (elapsed > 0) {
-              this.accumulate(elapsed);
-            }
-          }
-          this.lastTimeLeft = state.timeLeft;
-          this.wasRunning = true;
-        } else {
-          this.lastTimeLeft = 0;
-          this.wasRunning = false;
-        }
+      timer.onDidCompleteCycle((type) => {
+        if (type !== 'work') return;
+        const duration = timer.getState().totalTime;
+        // totalTime after work completion is already the break length; use last session.
+        const sessions = timer.getSessions();
+        const last = sessions[sessions.length - 1];
+        const seconds = last?.type === 'work' ? last.duration : duration;
+        this.accumulate(seconds);
       }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.updateProject()),
     );
@@ -39,19 +32,10 @@ export class ProjectFocusTracker implements vscode.Disposable {
   }
 
   private accumulate(seconds: number) {
-    if (!this.currentProject) return;
+    if (!this.currentProject || seconds <= 0) return;
     const data = this.storage.get<Record<string, number>>('projectFocus', {});
     data[this.currentProject] = (data[this.currentProject] || 0) + seconds;
     void this.storage.set('projectFocus', data).catch(() => {});
-  }
-
-  getProjectTime(project: string): number {
-    const data = this.storage.get<Record<string, number>>('projectFocus', {});
-    return data[project] || 0;
-  }
-
-  getAllProjectTimes(): Record<string, number> {
-    return this.storage.get<Record<string, number>>('projectFocus', {});
   }
 
   dispose() {

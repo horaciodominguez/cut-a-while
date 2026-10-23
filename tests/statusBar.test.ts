@@ -3,8 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const harness = vi.hoisted(() => ({
   items: [] as Array<{
     text: string
-    tooltip: string
+    tooltip: { value: string } | string
     command: string
+    name?: string
+    accessibilityInformation?: { label: string; role?: string }
     color: string | undefined
     backgroundColor: { id: string } | undefined
     show: ReturnType<typeof vi.fn>
@@ -35,16 +37,27 @@ vi.mock('vscode', () => {
     constructor(public id: string) {}
   }
 
+  class MarkdownString {
+    value: string
+    isTrusted: unknown
+    constructor(value: string, _supportThemeIcons?: boolean) {
+      this.value = value
+    }
+  }
+
   return {
     EventEmitter,
     ThemeColor,
+    MarkdownString,
     StatusBarAlignment: { Left: 1, Right: 2 },
     window: {
-      createStatusBarItem: () => {
+      createStatusBarItem: (_idOrAlign?: unknown, _alignOrPriority?: unknown, _priority?: unknown) => {
         const item = {
           text: '',
           tooltip: '',
           command: '',
+          name: undefined as string | undefined,
+          accessibilityInformation: undefined as { label: string; role?: string } | undefined,
           color: undefined as string | undefined,
           backgroundColor: undefined as { id: string } | undefined,
           show: vi.fn(),
@@ -80,6 +93,11 @@ function createStorage() {
   }
 }
 
+function tooltipText(): string {
+  const tip = harness.items[harness.items.length - 1].tooltip
+  return typeof tip === 'string' ? tip : tip.value
+}
+
 describe('StatusBarManager', () => {
   let timer: TimerManager
   let bar: StatusBarManager
@@ -108,17 +126,13 @@ describe('StatusBarManager', () => {
     expect(item().text).toBe('$(watch) 25:00')
     expect(item().backgroundColor).toBeUndefined()
     expect(item().command).toBe('cut-a-while.toggle')
-    expect(item().color).toBeUndefined()
-    expect(item().tooltip).toBe(
-      [
-        'Cut a While — Focus',
-        '25:00 remaining',
-        'This cycle: 0',
-        '4 until long break',
-        '---',
-        'Click to start/pause · Open panel from the Command Palette',
-      ].join('\n'),
-    )
+    expect(item().name).toBe('Cut a While')
+    expect(item().accessibilityInformation?.role).toBe('button')
+    const tip = tooltipText()
+    expect(tip).toContain('Cut a While')
+    expect(tip).toContain('Focus')
+    expect(tip).toContain('Today: 0')
+    expect(tip).toContain('command:cut-a-while.showPanel')
   })
 
   it('highlights only while focus is running and never starts a blink interval', () => {
@@ -160,16 +174,9 @@ describe('StatusBarManager', () => {
     expect(timer.getState()).toMatchObject({ status: 'break', completedSessions: 4, timeLeft: 2 })
     expect(item().text).toBe('$(coffee) 00:02')
     expect(item().backgroundColor).toBeUndefined()
-    expect(item().tooltip).toBe(
-      [
-        'Cut a While — Long break',
-        '00:02 remaining',
-        'This cycle: 4',
-        'Long break',
-        '---',
-        'Click to start/pause · Open panel from the Command Palette',
-      ].join('\n'),
-    )
-    expect(item().tooltip).not.toContain('Long break now!')
+    const tip = tooltipText()
+    expect(tip).toContain('Long break')
+    expect(tip).toContain('This cycle: 4')
+    expect(tip).not.toContain('Long break now!')
   })
 })

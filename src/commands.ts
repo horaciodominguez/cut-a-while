@@ -11,10 +11,6 @@ export class CommandsManager {
     this.panel = panel;
   }
 
-  setPanel(panel: TimerPanelProvider) {
-    this.panel = panel;
-  }
-
   register(context: vscode.ExtensionContext) {
     const toggle = vscode.commands.registerCommand('cut-a-while.toggle', () => {
       const state = this.timer.getState();
@@ -37,11 +33,10 @@ export class CommandsManager {
         state.status === 'running' ||
         state.status === 'paused' ||
         state.status === 'break' ||
-        state.status === 'stopped' ||
         state.completedSessions > 0;
       if (needsConfirm) {
         const action = await vscode.window.showWarningMessage(
-          'Cut a While: Reset the cycle counter to zero? Stats history is kept.',
+          'Cut a While: Reset cycle counter and task? Stats history is kept.',
           { modal: true },
           'Reset',
         );

@@ -83,8 +83,8 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
     <DrawerPanel title="Settings" open={open} onClose={onClose}>
       <Section title="Duration">
         <Slider label="Work (min)" value={settings.workDuration} min={1} max={180} step={1} onCommit={(v) => updateSetting('workDuration', v)} />
-        <Slider label="Break (min)" value={settings.breakDuration} min={0.25} max={60} step={0.25} onCommit={(v) => updateSetting('breakDuration', v)} />
-        <Slider label="Long break (min)" value={settings.longBreakDuration} min={0.25} max={120} step={0.25} onCommit={(v) => updateSetting('longBreakDuration', v)} />
+        <Slider label="Break (min)" value={settings.breakDuration} min={0.5} max={60} step={0.5} onCommit={(v) => updateSetting('breakDuration', v)} />
+        <Slider label="Long break (min)" value={settings.longBreakDuration} min={0.5} max={120} step={0.5} onCommit={(v) => updateSetting('longBreakDuration', v)} />
         <Slider
           label="Interval"
           hint="Work sessions before a long break"
@@ -94,7 +94,7 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
           step={1}
           onCommit={(v) => updateSetting('longBreakInterval', v)}
         />
-        <p className="text-[10px] leading-snug" style={{ color: 'var(--text-tertiary)' }}>
+        <p className="text-[11px] leading-snug" style={{ color: 'var(--text-tertiary)' }}>
           Applies to the next session.
         </p>
       </Section>
@@ -108,20 +108,20 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
         />
         <Toggle
           label="Auto-pause"
-          hint="Pauses when the window loses focus."
+          hint="Pauses focus when the window loses focus."
           value={settings.autoPause}
           onChange={(v) => updateSetting('autoPause', v)}
         />
         <Toggle
           label="Zen mode"
-          hint="Hides sidebar and panels while focusing. Exits on pause or break. With auto-pause on, leaving the window also exits Zen."
+          hint="Hides sidebar and panels while focusing."
           value={settings.zenMode}
           onChange={(v) => updateSetting('zenMode', v)}
         />
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>Status bar</span>
-            <span className="block text-[10px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>
+            <span className="block text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>
               Left or right side of the status bar.
             </span>
           </span>
@@ -132,7 +132,7 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
                 type="button"
                 aria-pressed={settings.statusBarAlignment === side}
                 onClick={() => updateSetting('statusBarAlignment', side)}
-                className="text-[10px] px-2.5 py-1 rounded font-medium cursor-pointer border capitalize"
+                className="text-[11px] px-2.5 py-1 rounded font-medium cursor-pointer border capitalize"
                 style={{
                   background: settings.statusBarAlignment === side ? 'var(--accent-soft)' : 'transparent',
                   color: settings.statusBarAlignment === side ? 'var(--accent)' : 'var(--text-secondary)',
@@ -150,48 +150,34 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
 
       <Section title="Sound">
         <Toggle label="Enabled" value={settings.soundEnabled} onChange={(v) => updateSetting('soundEnabled', v)} />
-        {!settings.soundEnabled && (
-          <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>
-            Preview still plays when you pick a theme
-          </p>
+        {settings.soundEnabled && (
+          <>
+            <p className="text-[11px] mt-1" style={{ color: 'var(--text-tertiary)' }}>
+              Preview may differ from the real alert.
+            </p>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {SOUND_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    updateSetting('soundTheme', t.id)
+                    postMessage({ command: 'previewSound', theme: t.id, type: 'work' })
+                  }}
+                  aria-pressed={settings.soundTheme === t.id}
+                  className="text-[11px] px-2.5 py-1 rounded font-medium cursor-pointer border transition-colors"
+                  style={{
+                    background: settings.soundTheme === t.id ? 'var(--accent-soft)' : 'transparent',
+                    color: settings.soundTheme === t.id ? 'var(--accent)' : 'var(--text-secondary)',
+                    borderColor: settings.soundTheme === t.id ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </>
         )}
-        {settings.platform === 'win32' && (
-          <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>
-            On Windows, preview and completion use matching system beeps per theme
-          </p>
-        )}
-        {settings.platform === 'darwin' && (
-          <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>
-            On macOS, host completion uses one system sound; theme preview needs the panel visible
-          </p>
-        )}
-        {settings.platform === 'linux' && (
-          <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>
-            On Linux, completion sound plays when the timer panel is visible
-          </p>
-        )}
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {SOUND_THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                updateSetting('soundTheme', t.id)
-                // Host preview: Windows beeps match completion; other OS → Web Audio
-                postMessage({ command: 'previewSound', theme: t.id, type: 'work' })
-              }}
-              aria-pressed={settings.soundTheme === t.id}
-              className="text-[10px] px-2.5 py-1 rounded font-medium cursor-pointer border transition-colors"
-              style={{
-                background: settings.soundTheme === t.id ? 'var(--accent-soft)' : 'transparent',
-                color: settings.soundTheme === t.id ? 'var(--accent)' : 'var(--text-secondary)',
-                borderColor: settings.soundTheme === t.id ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--border-subtle)',
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
       </Section>
 
       <Section title="Accent">
@@ -207,6 +193,7 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
                 transform: settings.accent === a.id ? 'scale(1.1)' : undefined,
               }}
               aria-label={a.label}
+              title={a.label}
               aria-pressed={settings.accent === a.id}
             />
           ))}
@@ -245,28 +232,26 @@ function Slider({ label, hint, value, min, max, step, onCommit }: {
 
   return (
     <div className="min-w-0">
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="shrink-0 text-xs" style={{ color: 'var(--text-secondary)', width: '7.5rem' }}>{label}</span>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={draft}
-            aria-label={label}
-            onChange={(e) => setDraft(parseFloat(e.target.value))}
-            onPointerUp={(e) => commit(e.currentTarget.value)}
-            onKeyUp={(e) => commit(e.currentTarget.value)}
-            onBlur={(e) => commit(e.currentTarget.value)}
-            className="h-1 min-w-0 flex-1 cursor-pointer"
-            style={{ accentColor: 'var(--accent)' }}
-          />
-          <span className="w-10 shrink-0 text-right text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{draft}</span>
-        </div>
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</span>
+        <span className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{draft}</span>
       </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={draft}
+        aria-label={label}
+        onChange={(e) => setDraft(parseFloat(e.target.value))}
+        onPointerUp={(e) => commit(e.currentTarget.value)}
+        onKeyUp={(e) => commit(e.currentTarget.value)}
+        onBlur={(e) => commit(e.currentTarget.value)}
+        className="h-1 w-full cursor-pointer"
+        style={{ accentColor: 'var(--accent)' }}
+      />
       {hint ? (
-        <p className="text-[10px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>{hint}</p>
+        <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>{hint}</p>
       ) : null}
     </div>
   )
@@ -294,7 +279,7 @@ function Toggle({
       <span className="min-w-0">
         <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</span>
         {hint ? (
-          <span className="block text-[10px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>{hint}</span>
+          <span className="block text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-tertiary)' }}>{hint}</span>
         ) : null}
       </span>
       <span

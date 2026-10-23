@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isWithinLastDays } from '../../core/utils/time.ts'
+import { isSameCalendarDay } from '../../core/utils/time.ts'
 import { postMessage } from '../vscodeApi.ts'
 import { DrawerPanel } from './DrawerPanel.tsx'
 
@@ -13,12 +13,7 @@ interface Session {
 interface StatsPanelProps {
   open: boolean
   onClose: () => void
-}
-
-function isToday(ts: number): boolean {
-  const d = new Date(ts)
-  const n = new Date()
-  return d.getDate() === n.getDate() && d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear()
+  completedSessions?: number
 }
 
 function dayLabel(date: Date): string {
@@ -43,7 +38,7 @@ function getWeekDays(): Date[] {
   return days
 }
 
-export function StatsPanel({ open, onClose }: StatsPanelProps) {
+export function StatsPanel({ open, onClose, completedSessions = 0 }: StatsPanelProps) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [sessionsLoaded, setSessionsLoaded] = useState(false)
   const [projects, setProjects] = useState<Record<string, number>>({})
@@ -64,12 +59,11 @@ export function StatsPanel({ open, onClose }: StatsPanelProps) {
     postMessage({ command: 'getSessions' })
     postMessage({ command: 'getProjectFocus' })
     return () => window.removeEventListener('message', handler)
-  }, [open])
+  }, [open, completedSessions])
 
   const workSessions = useMemo(() => sessions.filter((s) => s.type === 'work'), [sessions])
-  const today = useMemo(() => workSessions.filter((s) => isToday(s.timestamp)), [workSessions])
-  const week = useMemo(
-    () => workSessions.filter((s) => isWithinLastDays(s.timestamp, 7)),
+  const today = useMemo(
+    () => workSessions.filter((s) => isSameCalendarDay(s.timestamp, Date.now())),
     [workSessions],
   )
   const todayMinutes = useMemo(
@@ -125,33 +119,27 @@ export function StatsPanel({ open, onClose }: StatsPanelProps) {
         />
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2 mb-5">
+          <div className="grid grid-cols-2 gap-2 mb-5">
             <Card value={today.length} label="Today" detail={`${todayMinutes} min`} />
-            <Card value={week.length} label="Week" />
-            <Card value={workSessions.length} label="Total" />
+            <Card value={workSessions.length} label="Total" detail={`${totalMinutes} min`} />
           </div>
-
-          <p className="text-xs text-center mb-5" style={{ color: 'var(--text-secondary)' }}>
-            {totalMinutes} min all-time
-          </p>
 
           <div className="mb-6">
             <h3 className="section-label">Last 7 days</h3>
             <div className="flex items-end justify-between gap-1.5 h-24">
               {weekDays.map((d) => (
                 <div key={d.label} className="flex flex-col items-center gap-1.5 flex-1">
-                  <span className="text-[10px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{d.count}</span>
+                  <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{d.count}</span>
                   <div
                     className="w-full rounded-t-sm"
                     style={{
-                      height: `${(d.count / maxCount) * 100}%`,
-                      minHeight: d.count > 0 ? '4px' : '2px',
+                      height: `${d.count > 0 ? Math.max(4, Math.round((d.count / maxCount) * 56)) : 2}px`,
                       background: d.count > 0
                         ? 'color-mix(in srgb, var(--accent) 65%, transparent)'
                         : 'var(--border-subtle)',
                     }}
                   />
-                  <span className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>{d.label}</span>
+                  <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{d.label}</span>
                 </div>
               ))}
             </div>
@@ -159,12 +147,12 @@ export function StatsPanel({ open, onClose }: StatsPanelProps) {
 
           {topTasks.length > 0 && (
             <div className="mb-6">
-              <h3 className="section-label">Top tasks</h3>
+              <h3 className="section-label">Top tasks · all-time</h3>
               <div className="space-y-2">
                 {topTasks.map(([taskName, count]) => (
                   <div key={taskName} className="flex items-center gap-2">
                     <span className="text-xs flex-1 truncate" style={{ color: 'var(--text)' }}>{taskName}</span>
-                    <span className="text-[10px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{count}</span>
+                    <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>{count}</span>
                   </div>
                 ))}
               </div>
@@ -178,7 +166,7 @@ export function StatsPanel({ open, onClose }: StatsPanelProps) {
                 {visibleProjects.map(([name, minutes]) => (
                   <div key={name} className="flex items-center justify-between gap-3">
                     <span className="text-xs truncate" style={{ color: 'var(--text)' }}>{name}</span>
-                    <span className="text-[10px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                       {minutes} min
                     </span>
                   </div>
@@ -199,8 +187,8 @@ function Card({ value, label, detail }: { value: number; label: string; detail?:
       style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
     >
       <span className="text-lg font-semibold tabular-nums" style={{ color: 'var(--text)' }}>{value}</span>
-      <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{label}</span>
-      {detail ? <span className="text-[10px] tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{detail}</span> : null}
+      <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{label}</span>
+      {detail ? <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{detail}</span> : null}
     </div>
   )
 }

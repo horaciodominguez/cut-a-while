@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.8] - 2026-10-23
+
+### Fixed
+
+- Starting with an empty task input clears the previous task instead of reusing it
+- Auto-pause only pauses focus; breaks keep running when the window loses focus
+- Completion sound plays even if the timer panel was never opened this session
+- Long restore gaps no longer credit a fake pomodoro or auto-start focus
+- Break-done toast shows “focus started” when auto-start is on
+- Stats week chart bars use real heights; Total merges count and minutes
+- Project focus time accrues only when a work cycle completes (Stop no longer inflates folder totals)
+
+### Changed
+
+- Task edits persist on blur while idle; chips toggle selection and match Tasks order
+- Break controls drop Stop (Pause + Start next focus); break Stop skips the discard modal
+- Paused break shows “Paused”; Reset Cycle clarifies counter and task reset
+- Settings sliders are full-width; break steps are coarser; Sound themes hide when sound is off
+- Status bar tooltip is stable, shows Today, and links to the panel
+- Timer ticks no longer write globalState every second; `stopped` merges into `idle`
+- Removed unused streak helpers and dead storage APIs; settings descriptions match real behavior
+
 ## [0.1.7] - 2026-10-16
 
 ### Changed

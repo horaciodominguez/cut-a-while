@@ -4,6 +4,7 @@ import { isWebviewToHostMessage } from '../src/shared/messages.js'
 describe('isWebviewToHostMessage', () => {
   it('accepts known commands', () => {
     expect(isWebviewToHostMessage({ command: 'confirmStop' })).toBe(true)
+    expect(isWebviewToHostMessage({ command: 'clearCompleted' })).toBe(true)
     expect(isWebviewToHostMessage({ command: 'previewSound', theme: 'bell', type: 'break' })).toBe(true)
   })
 

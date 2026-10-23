@@ -67,7 +67,7 @@ Then install the generated `cut-a-while-0.1.7.vsix` as above, or press **F5** af
 |---------|------------------|
 | **Cut a While: Start / Pause Timer** | Status bar click. Assign a key in Keyboard Shortcuts if you want one. `Ctrl+Shift+T` / `Cmd+Shift+T` stays **Reopen Closed Editor**. On a break this pauses; it does not skip the break. |
 | **Cut a While: Show Timer Panel** | — |
-| **Cut a While: Reset Timer** | — |
+| **Cut a While: Reset Cycle** | — |
 | **Cut a While: Show Statistics** | — |
 
 Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and type `Cut a While`.
@@ -82,9 +82,9 @@ Search **Cut a While** in Settings, or edit `settings.json`:
 | `cut-a-while.breakDuration` | `5` | Short break (minutes) |
 | `cut-a-while.longBreakDuration` | `15` | Long break (minutes) |
 | `cut-a-while.longBreakInterval` | `4` | Work sessions before a long break |
-| `cut-a-while.autoStart` | `true` | Auto-start the next cycle when one ends |
-| `cut-a-while.autoPause` | `true` | Pause when VS Code loses window focus |
-| `cut-a-while.sound.enabled` | `true` | Play a sound when a cycle completes |
+| `cut-a-while.autoStart` | `true` | Start next focus after a break (breaks always start) |
+| `cut-a-while.autoPause` | `true` | Pause focus when the window loses focus (breaks keep running) |
+| `cut-a-while.sound.enabled` | `true` | Play sound on cycle complete (Windows/macOS; Linux needs panel visible) |
 | `cut-a-while.soundTheme` | `bell` | `bell` \| `digital` \| `nature` \| `zen` \| `soft` \| `classic` |
 | `cut-a-while.zenMode` | `false` | Enter Zen Mode on focus start (exits on pause/break) |
 | `cut-a-while.statusBarAlignment` | `right` | `left` \| `right` |
@@ -95,7 +95,7 @@ Most of these are also editable from the in-panel **Settings** drawer.
 ## Limits
 
 - The Activity Bar view is an **overview** (open panel + today). Start, pause, and settings live in the **Timer Panel** (bottom), the status bar, or via **Cut a While: Show Timer Panel**.
-- **Auto-pause** (`cut-a-while.autoPause`, default on) pauses focus and breaks when the window loses focus, then asks once to resume.
+- **Auto-pause** (`cut-a-while.autoPause`, default on) pauses focus when the window loses focus, then asks once to resume. Breaks keep running.
 - **Zen Mode** turns on for a running focus session and turns off on pause, break, or stop.
 - On **Windows**, completion and theme preview use system beeps (one pattern per theme). On **macOS**, host completion uses one system sound. On **Linux**, completion sound needs the panel visible.
 - Task chips **select** a task. The session starts only when you press **Start**.
@@ -109,7 +109,7 @@ Extension Host (Node)          Webview (React + Vite)
 │ Storage (globalState│  msgs  │ Settings / Stats /   │
 │ Status bar + Tree   │        │ Tasks drawers        │
 │ Zen / auto-pause    │        └──────────────────────┘
-│ File / project focus│
+│ Project focus       │
 └─────────────────────┘
 ```
 
@@ -125,7 +125,7 @@ Requirements: Node.js 20+, VS Code / Cursor with extension debugging.
 npm install
 npm run build      # compile extension + webview
 npm run dev        # watch both
-npm test           # Vitest (timer, storage, time utils)
+npm test           # Vitest (timer, storage, commands, host sound, …)
 npm run lint
 npm run package    # produce .vsix via vsce
 ```

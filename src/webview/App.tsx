@@ -11,7 +11,7 @@ import { TodoPanel } from './components/TodoPanel.tsx'
 import { applyAccent, accentColor, BREAK_ACCENT } from './theme.ts'
 import { getVsCodeState, postMessage, setVsCodeState } from './vscodeApi.ts'
 
-type TimerStatus = 'idle' | 'running' | 'paused' | 'stopped' | 'break'
+type TimerStatus = 'idle' | 'running' | 'paused' | 'break'
 
 interface TimerState {
   status: TimerStatus
@@ -34,11 +34,10 @@ const STATUS_LABELS: Record<TimerStatus, string> = {
   idle: 'Ready',
   running: 'Focus',
   paused: 'Paused',
-  stopped: 'Stopped',
   break: 'Break',
 }
 
-const TIMER_STATUSES: TimerStatus[] = ['idle', 'running', 'paused', 'stopped', 'break']
+const TIMER_STATUSES: TimerStatus[] = ['idle', 'running', 'paused', 'break']
 
 function readCachedState(): TimerState | null {
   const raw = getVsCodeState()
@@ -57,7 +56,8 @@ function readCachedState(): TimerState | null {
 }
 
 function phaseLabel(state: TimerState, interval: number): string {
-  const onBreak = state.cycleType === 'break' && (state.status === 'break' || state.status === 'paused')
+  if (state.status === 'paused') return 'Paused'
+  const onBreak = state.cycleType === 'break' && state.status === 'break'
   if (onBreak) {
     return isLongBreakPhase(state.completedSessions, interval, 'break') ? 'Long break' : 'Break'
   }
@@ -104,7 +104,7 @@ function App() {
     const handler = (event: MessageEvent) => {
       const msg = event.data
       if (msg.command === 'stateUpdate') {
-        const status = TIMER_STATUSES.includes(msg.status) ? msg.status : 'idle'
+        const status = (TIMER_STATUSES.includes(msg.status) ? msg.status : 'idle') as TimerStatus
         const timerState: TimerState = {
           status,
           timeLeft: msg.timeLeft,
@@ -159,12 +159,10 @@ function App() {
 
   const handleStart = (taskText?: string) => {
     const t = (taskText ?? task).trim()
-    if (t) send({ command: 'setTask', task: t })
-    send(t ? { command: 'start', task: t } : { command: 'start' })
+    send({ command: 'start', task: t })
   }
 
   const commitTaskEdit = () => {
-    if (state.status !== 'running' && state.status !== 'paused') return
     const t = task.trim()
     if (t === state.currentTask) return
     send({ command: 'setTask', task: t })
@@ -181,7 +179,13 @@ function App() {
   }
 
   const confirmStop = () => {
-    if (state.status === 'running' || state.status === 'paused' || state.status === 'break') {
+    const isBreakNow =
+      state.cycleType === 'break' && (state.status === 'break' || state.status === 'paused')
+    if (isBreakNow) {
+      send({ command: 'stop' })
+      return
+    }
+    if (state.status === 'running' || state.status === 'paused') {
       send({ command: 'confirmStop' })
       return
     }
@@ -200,32 +204,33 @@ function App() {
   const isBreak = state.cycleType === 'break'
   const breakPaused = state.status === 'paused' && isBreak
   const onBreak = state.status === 'break' || breakPaused
-  const isActive = state.status === 'running' || state.status === 'break' || breakPaused
+  const isActive = state.status === 'running' || state.status === 'break'
   const timeStr = formatSecondsToTime(state.timeLeft)
   const accentHex = accentColor(accent)
   const phaseColor = isBreak ? 'var(--break)' : accentHex
   const arcStroke = isBreak ? BREAK_ACCENT : accentHex
-  const recentTodos = [...pendingTodos].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
+  // Same order as Tasks drawer (oldest first), last 5 pending.
+  const recentTodos = [...pendingTodos].sort((a, b) => a.createdAt - b.createdAt).slice(-5)
   const dotsColor = arcStroke
 
   return (
     <div className="timer-shell">
       <header className="timer-header">
         <nav className="header-actions" aria-label="Panel navigation">
-          <button className="icon-btn" onClick={() => openPanel('settings')} aria-label="Settings" aria-pressed={settingsOpen}>
+          <button className="icon-btn" onClick={() => openPanel('settings')} aria-label="Settings" title="Settings" aria-pressed={settingsOpen}>
             <IconSettings />
           </button>
-          <button className="icon-btn" onClick={() => openPanel('stats')} aria-label="Stats" aria-pressed={statsOpen}>
+          <button className="icon-btn" onClick={() => openPanel('stats')} aria-label="Stats" title="Stats" aria-pressed={statsOpen}>
             <IconStats />
           </button>
-          <button className="icon-btn" onClick={() => openPanel('todo')} aria-label="Tasks" aria-pressed={todoOpen}>
+          <button className="icon-btn" onClick={() => openPanel('todo')} aria-label="Tasks" title="Tasks" aria-pressed={todoOpen}>
             <IconTodo />
           </button>
         </nav>
       </header>
 
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} onAccentChange={handleAccentChange} />
-      <StatsPanel open={statsOpen} onClose={() => setStatsOpen(false)} />
+      <StatsPanel open={statsOpen} onClose={() => setStatsOpen(false)} completedSessions={state.completedSessions} />
       <TodoPanel open={todoOpen} onClose={() => setTodoOpen(false)} />
 
       <section className="timer-hero">
@@ -262,7 +267,7 @@ function App() {
           cycleType={state.cycleType}
           accent={dotsColor}
         />
-        {(state.status === 'idle' || state.status === 'stopped') && recentTodos.length > 0 && (
+        {state.status === 'idle' && recentTodos.length > 0 && (
           <div className="task-chips">
             {recentTodos.map((td) => (
               <button
@@ -271,7 +276,11 @@ function App() {
                 className={`task-chip${task === td.text ? ' is-selected' : ''}`}
                 title={td.text}
                 aria-pressed={task === td.text}
-                onClick={() => setTask(td.text)}
+                onClick={() => {
+                  const next = task === td.text ? '' : td.text
+                  setTask(next)
+                  send({ command: 'setTask', task: next })
+                }}
               >
                 {td.text}
               </button>
@@ -305,14 +314,14 @@ function App() {
         )}
 
         <div className="timer-actions">
-          {(state.status === 'idle' || state.status === 'stopped') && (
+          {state.status === 'idle' && (
             <>
               <button className="btn-primary" onClick={() => handleStart()}>
                 <IconPlay /> Start
               </button>
               {state.completedSessions > 0 && (
                 <button className="btn-ghost" onClick={confirmReset}>
-                  <IconReset /> Reset
+                  <IconReset /> Reset cycle
                 </button>
               )}
             </>
@@ -342,9 +351,6 @@ function App() {
               <button className="btn-primary" onClick={() => send({ command: 'pause' })}>
                 <IconPause /> Pause
               </button>
-              <button className="btn-ghost" onClick={confirmStop}>
-                <IconStop /> Stop
-              </button>
               <button className="btn-ghost" onClick={() => send({ command: 'skipBreak' })}>
                 <IconSkip /> Start next focus
               </button>
@@ -354,9 +360,6 @@ function App() {
             <>
               <button className="btn-primary" onClick={() => send({ command: 'resume' })}>
                 <IconPlay /> Resume
-              </button>
-              <button className="btn-ghost" onClick={confirmStop}>
-                <IconStop /> Stop
               </button>
               <button className="btn-ghost" onClick={() => send({ command: 'skipBreak' })}>
                 <IconSkip /> Start next focus

@@ -1,17 +1,12 @@
 import * as vscode from 'vscode';
 
-const STORAGE_VERSION = 1;
-
 export class StorageManager {
   private globalState: vscode.Memento;
-  private workspaceState: vscode.Memento;
   /** Per-key write chains — prevents lost updates from concurrent read-modify-write. */
   private writeQueues = new Map<string, Promise<void>>();
 
   constructor(context: vscode.ExtensionContext) {
     this.globalState = context.globalState;
-    this.workspaceState = context.workspaceState;
-    this.migrate();
   }
 
   get<T>(key: string, defaultValue: T): T {
@@ -21,16 +16,6 @@ export class StorageManager {
   async set<T>(key: string, value: T): Promise<void> {
     return this.enqueue(`global:${key}`, async () => {
       await this.globalState.update(`cut-a-while.${key}`, value);
-    });
-  }
-
-  getWorkspace<T>(key: string, defaultValue: T): T {
-    return this.workspaceState.get<T>(`cut-a-while.${key}`, defaultValue);
-  }
-
-  async setWorkspace<T>(key: string, value: T): Promise<void> {
-    return this.enqueue(`workspace:${key}`, async () => {
-      await this.workspaceState.update(`cut-a-while.${key}`, value);
     });
   }
 
@@ -55,12 +40,5 @@ export class StorageManager {
       }),
     );
     return next;
-  }
-
-  private async migrate(): Promise<void> {
-    const version = this.get<number>('schemaVersion', 0);
-    if (version < STORAGE_VERSION) {
-      await this.set('schemaVersion', STORAGE_VERSION);
-    }
   }
 }

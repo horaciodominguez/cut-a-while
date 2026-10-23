@@ -2,7 +2,7 @@
   "name": "cut-a-while",
   "displayName": "Cut a While",
   "description": "Pomodoro timer for VS Code — stay focused, track your flow",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "publisher": "horaciodominguez",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -82,7 +82,7 @@
       },
       {
         "command": "cut-a-while.reset",
-        "title": "Cut a While: Reset Timer"
+        "title": "Cut a While: Reset Cycle"
       },
       {
         "command": "cut-a-while.stats",
@@ -114,7 +114,7 @@
           "description": "Long break duration in minutes"
         },
         "cut-a-while.longBreakInterval": {
-          "type": "number",
+          "type": "integer",
           "default": 4,
           "minimum": 1,
           "maximum": 10,
@@ -123,17 +123,17 @@
         "cut-a-while.autoStart": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically start the next cycle when the current one ends"
+          "description": "Start the next focus automatically after a break ends (breaks always start)"
         },
         "cut-a-while.autoPause": {
           "type": "boolean",
           "default": true,
-          "description": "Pause the timer when VS Code loses window focus"
+          "description": "Pause focus when the window loses focus (breaks keep running)"
         },
         "cut-a-while.sound.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Play sound when a cycle completes"
+          "description": "Play sound when a cycle completes (Windows/macOS; Linux needs the panel visible)"
         },
         "cut-a-while.soundTheme": {
           "type": "string",

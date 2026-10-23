@@ -20,6 +20,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   const provider = new TimerPanelProvider(context.extensionUri, timer);
   context.subscriptions.push(
+    provider,
     vscode.window.registerWebviewViewProvider(TimerPanelProvider.viewType, provider),
   );
 

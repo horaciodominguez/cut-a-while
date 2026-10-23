@@ -8,7 +8,7 @@ import {
 import { isWebviewToHostMessage, type HostToWebviewMessage } from '../shared/messages.js';
 import { TimerManager } from '../timer/timerManager.js';
 
-export class TimerPanelProvider implements vscode.WebviewViewProvider {
+export class TimerPanelProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   public static readonly viewType = 'cut-a-while.timerPanel';
 
   private webviewView: vscode.WebviewView | undefined;
@@ -16,10 +16,24 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
   private pendingOpenStats = false;
   private timer: TimerManager;
   private extensionUri: vscode.Uri;
+  private readonly disposables: vscode.Disposable[] = [];
+  private todayCountCache: number | null = null;
 
   constructor(extensionUri: vscode.Uri, timer: TimerManager) {
     this.extensionUri = extensionUri;
     this.timer = timer;
+    // Sound must work even if the panel was never opened this session.
+    this.disposables.push(
+      this.timer.onDidCompleteCycle((type) => this.postPlaySound(type)),
+      this.timer.onDidCompleteCycle((type) => {
+        if (type === 'work') this.todayCountCache = null;
+      }),
+    );
+  }
+
+  dispose() {
+    for (const d of this.disposables) d.dispose();
+    this.disposables.length = 0;
   }
 
   isPanelVisible(): boolean {
@@ -78,7 +92,7 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
           void this.confirmReset().catch(() => {});
           break;
         case 'setTask':
-          void this.timer.setTask(message.task).catch(() => {});
+          this.timer.setTask(message.task);
           break;
         case 'getState':
           this.webviewReady = true;
@@ -114,6 +128,9 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
         case 'deleteTodo':
           void this.handleDeleteTodo(message.id).catch(() => {});
           break;
+        case 'clearCompleted':
+          void this.handleClearCompleted().catch(() => {});
+          break;
         case 'previewSound':
           this.previewSound(message.theme, message.type === 'work' ? 'work' : 'break');
           break;
@@ -121,7 +138,6 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
     });
 
     const stateDisposable = this.timer.onDidChangeState(() => this.postState());
-    const soundDisposable = this.timer.onDidCompleteCycle((type) => this.postPlaySound(type));
     const configDisposable = vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('cut-a-while')) {
         this.postSettings();
@@ -133,7 +149,6 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
     webviewView.onDidDispose(() => {
       messageDisposable.dispose();
       stateDisposable.dispose();
-      soundDisposable.dispose();
       configDisposable.dispose();
       this.webviewReady = false;
       this.webviewView = undefined;
@@ -187,9 +202,10 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
     if (!this.webviewView) return;
     try {
       const state = this.timer.getState();
-      const sessions = this.timer.getSessions();
-      const todayCount = todayWorkSessions(sessions).length;
-      this.post({ command: 'stateUpdate', ...state, todayCount });
+      if (this.todayCountCache === null) {
+        this.todayCountCache = todayWorkSessions(this.timer.getSessions()).length;
+      }
+      this.post({ command: 'stateUpdate', ...state, todayCount: this.todayCountCache });
     } catch {
       // Webview disposed — ignore
     }
@@ -256,6 +272,11 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
     this.postTodos();
   }
 
+  private async handleClearCompleted() {
+    await this.timer.clearCompletedTodos();
+    this.postTodos();
+  }
+
   private postProjectFocus() {
     if (!this.webviewView) return;
     try {
@@ -278,22 +299,7 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider {
   }
 
   private async confirmReset() {
-    const state = this.timer.getState();
-    const needsConfirm =
-      state.status === 'running' ||
-      state.status === 'paused' ||
-      state.status === 'break' ||
-      state.status === 'stopped' ||
-      state.completedSessions > 0;
-    if (needsConfirm) {
-      const action = await vscode.window.showWarningMessage(
-        'Cut a While: Reset the cycle counter to zero? Stats history is kept.',
-        { modal: true },
-        'Reset',
-      );
-      if (action !== 'Reset') return;
-    }
-    this.timer.reset();
+    await vscode.commands.executeCommand('cut-a-while.reset');
   }
 
   private async updateSetting(key: string, value: unknown) {

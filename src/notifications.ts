@@ -5,14 +5,6 @@ export class Notifications {
     vscode.window.showInformationMessage(`Cut a While: ${message}`);
   }
 
-  static warn(message: string) {
-    vscode.window.showWarningMessage(`Cut a While: ${message}`);
-  }
-
-  static error(message: string) {
-    vscode.window.showErrorMessage(`Cut a While: ${message}`);
-  }
-
   static async confirm(
     message: string,
     ...actions: string[]

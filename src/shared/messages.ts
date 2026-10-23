@@ -21,6 +21,7 @@ export type WebviewToHostMessage =
   | { command: 'addTodo'; text: string }
   | { command: 'toggleTodo'; id: string }
   | { command: 'deleteTodo'; id: string }
+  | { command: 'clearCompleted' }
   | { command: 'previewSound'; theme?: string; type?: CycleKind };
 
 export type HostToWebviewMessage =
@@ -76,6 +77,7 @@ const WEBVIEW_COMMANDS = new Set<WebviewToHostMessage['command']>([
   'addTodo',
   'toggleTodo',
   'deleteTodo',
+  'clearCompleted',
   'previewSound',
 ]);
 

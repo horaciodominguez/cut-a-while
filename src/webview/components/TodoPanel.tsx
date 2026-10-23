@@ -53,8 +53,8 @@ export function TodoPanel({ open, onClose }: TodoPanelProps) {
   }, [])
 
   const clearCompleted = useCallback(() => {
-    todos.filter((t) => t.done).forEach((t) => postMessage({ command: 'deleteTodo', id: t.id }))
-  }, [todos])
+    postMessage({ command: 'clearCompleted' })
+  }, [])
 
   const pending = todos.filter((t) => !t.done)
   const completed = todos.filter((t) => t.done)
@@ -145,12 +145,15 @@ function TodoRow({
           </svg>
         )}
       </button>
-      <span
-        className={`flex-1 text-xs truncate ${todo.done ? 'line-through' : ''}`}
+      <button
+        type="button"
+        onClick={onToggle}
+        title={todo.text}
+        className={`flex-1 text-xs truncate text-left bg-transparent border-0 p-0 cursor-pointer ${todo.done ? 'line-through' : ''}`}
         style={{ color: todo.done ? 'var(--text-tertiary)' : 'var(--text-secondary)' }}
       >
         {todo.text}
-      </span>
+      </button>
       <button
         onClick={onDelete}
         className="p-0.5 rounded cursor-pointer icon-btn"

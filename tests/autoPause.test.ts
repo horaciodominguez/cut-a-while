@@ -74,8 +74,6 @@ function createStorage() {
       arr.push(value)
       store[key] = arr
     },
-    getWorkspace: () => ({}),
-    setWorkspace: async () => {},
   }
 }
 
@@ -113,12 +111,12 @@ describe('AutoPauseManager', () => {
     expect(timer.getState().cycleType).toBe('work')
   })
 
-  it('pauses a break when the window blurs', async () => {
+  it('does not pause a break when the window blurs', async () => {
     timer.start()
     await vi.advanceTimersByTimeAsync(25 * 60 * 1000)
     expect(timer.getState().status).toBe('break')
     blur()
-    expect(timer.getState().status).toBe('paused')
+    expect(timer.getState().status).toBe('break')
     expect(timer.getState().cycleType).toBe('break')
   })
 
@@ -149,26 +147,23 @@ describe('AutoPauseManager', () => {
     )
   })
 
-  it('resumes a paused break back to the break, not a new focus', async () => {
+  it('does not ask to resume when only a break was blurred', async () => {
     const { Notifications } = await import('../src/notifications.js')
+    const confirm = vi.mocked(Notifications.confirm)
+    confirm.mockClear()
     timer.start('reading')
     await vi.advanceTimersByTimeAsync(25 * 60 * 1000)
     const left = timer.getState().timeLeft
     blur()
     focus()
-    await vi.waitFor(() => {
-      expect(timer.getState().status).toBe('break')
-    })
+    await Promise.resolve()
     expect(timer.getState()).toMatchObject({
       status: 'break',
       cycleType: 'break',
       timeLeft: left,
       currentTask: 'reading',
     })
-    expect(Notifications.confirm).toHaveBeenCalledWith(
-      'Break paused while you were away. Resume?',
-      'Resume',
-    )
+    expect(confirm).not.toHaveBeenCalled()
   })
 
   it('does not ask again when the session was already resumed', async () => {

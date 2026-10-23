@@ -91,28 +91,6 @@ describe('StorageManager', () => {
     expect(storage.get('sessions', [])).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
-  it('stores and retrieves workspace scoped values', async () => {
-    await storage.setWorkspace('wsKey', 'workspace value')
-    expect(context.workspaceState.update).toHaveBeenCalledWith('cut-a-while.wsKey', 'workspace value')
-    expect(storage.getWorkspace('wsKey', 'default')).toBe('workspace value')
-  })
-
-  it('initializes schema version on first use', async () => {
-    // migrate() is fire-and-forget from constructor; flush the write queue
-    await storage.set('noop', true)
-    expect(context.globalState.update).toHaveBeenCalledWith('cut-a-while.schemaVersion', 1)
-  })
-
-  it('does not re-run migration if schema is current', () => {
-    context = createMockContext({ 'cut-a-while.schemaVersion': 1 })
-    new StorageManager(context)
-    expect(context.globalState.update).not.toHaveBeenCalledWith('cut-a-while.schemaVersion', 1)
-  })
-
-  it('returns workspace default when key not found', () => {
-    expect(storage.getWorkspace('nonexistent', false)).toBe(false)
-  })
-
   it('overwrites existing key', async () => {
     await storage.set('key', 'first')
     expect(storage.get('key', '')).toBe('first')

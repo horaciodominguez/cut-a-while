@@ -136,7 +136,7 @@ describe('CommandsManager', () => {
     })
   })
 
-  it('starts a full focus from stopped and keeps the cycle count', () => {
+  it('starts a full focus after stop and keeps the cycle count', () => {
     timer.start('named')
     vi.advanceTimersByTime(8000)
     timer.stop()
@@ -166,7 +166,7 @@ describe('CommandsManager', () => {
     const reset = harness.commands.get('cut-a-while.reset')
     await reset?.()
     expect(harness.showWarningMessage).toHaveBeenCalledWith(
-      'Cut a While: Reset the cycle counter to zero? Stats history is kept.',
+      'Cut a While: Reset cycle counter and task? Stats history is kept.',
       { modal: true },
       'Reset',
     )
@@ -192,7 +192,11 @@ describe('CommandsManager', () => {
 
   it('show panel and stats call the host commands', async () => {
     const openStats = vi.fn()
-    commands.setPanel({ openStats } as never)
+    timer.dispose()
+    harness.commands.clear()
+    timer = new TimerManager(createStorage() as unknown as Memento)
+    commands = new CommandsManager(timer, { openStats } as never)
+    commands.register({ subscriptions: [] } as unknown as ExtensionContext)
     harness.commands.get('cut-a-while.showPanel')?.()
     await harness.commands.get('cut-a-while.stats')?.()
     expect(harness.executeCommand).toHaveBeenNthCalledWith(1, 'cut-a-while.timerPanel.focus')

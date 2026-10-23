@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { StorageManager } from '../storage/store.js';
 
-export type TimerStatus = 'idle' | 'running' | 'paused' | 'stopped' | 'break';
+export type TimerStatus = 'idle' | 'running' | 'paused' | 'break';
 export type CycleType = 'work' | 'break';
 
 export interface TimerState {
@@ -65,8 +65,12 @@ export class TimerManager implements vscode.Disposable {
     if (!saved || typeof saved.timeLeft !== 'number') return null;
 
     const { savedAt, ...rest } = saved;
+    const rawStatus = rest.status as string;
     const state: TimerState = {
-      status: rest.status,
+      status:
+        rawStatus === 'running' || rawStatus === 'paused' || rawStatus === 'break'
+          ? rawStatus
+          : 'idle',
       timeLeft: rest.timeLeft,
       totalTime: rest.totalTime,
       cycleType: rest.cycleType,
@@ -81,9 +85,10 @@ export class TimerManager implements vscode.Disposable {
       if (state.timeLeft <= 0) {
         this.applyExpiredRestore(state, savedAt, originalTimeLeft);
       }
-    } else if (state.status === 'stopped') {
-      // Keep stopped as restored
-    } else if (state.status !== 'paused') {
+    } else if (state.status === 'paused') {
+      // keep paused
+    } else {
+      // Map legacy 'stopped' (and anything else) to idle
       state.status = 'idle';
     }
 
@@ -98,6 +103,19 @@ export class TimerManager implements vscode.Disposable {
   ): void {
     const config = this.getConfig();
     const finished = state.cycleType;
+    const elapsed =
+      typeof savedAt === 'number' ? Math.floor((Date.now() - savedAt) / 1000) : originalTimeLeft;
+    const graceSeconds = 5 * 60;
+
+    // Closed / suspended too long: don't credit a fake session or auto-start focus.
+    if (elapsed > originalTimeLeft + graceSeconds) {
+      state.timeLeft = config.workDuration;
+      state.totalTime = config.workDuration;
+      state.cycleType = 'work';
+      state.status = 'idle';
+      return;
+    }
+
     const endedAt =
       typeof savedAt === 'number' ? savedAt + originalTimeLeft * 1000 : Date.now();
 
@@ -154,9 +172,9 @@ export class TimerManager implements vscode.Disposable {
     };
   }
 
-  /** Idle and stopped show the next focus length. A running or paused timer keeps its countdown. */
+  /** Idle shows the next focus length. A running or paused timer keeps its countdown. */
   syncIdleDuration() {
-    if (this.state.status !== 'idle' && this.state.status !== 'stopped') return;
+    if (this.state.status !== 'idle') return;
     const next = this.getConfig().workDuration;
     if (this.state.timeLeft === next && this.state.totalTime === next && this.state.cycleType === 'work') return;
     this.state.timeLeft = next;
@@ -208,14 +226,19 @@ export class TimerManager implements vscode.Disposable {
     await this.storage.set('todos', todos);
   }
 
+  async clearCompletedTodos(): Promise<void> {
+    const todos = this.getTodos().filter((t) => !t.done);
+    await this.storage.set('todos', todos);
+  }
+
   start(task?: string) {
     if (this.completing || this.state.status === 'running') return;
 
-    if (task) {
+    if (task !== undefined) {
       this.state.currentTask = task;
     }
 
-    if (this.state.status === 'idle' || this.state.status === 'stopped' || this.state.status === 'break') {
+    if (this.state.status === 'idle' || this.state.status === 'break') {
       const config = this.getConfig();
       this.state.timeLeft = config.workDuration;
       this.state.totalTime = config.workDuration;
@@ -247,7 +270,7 @@ export class TimerManager implements vscode.Disposable {
     if (this.completing) return;
     this.stopTick();
     const config = this.getConfig();
-    this.state.status = 'stopped';
+    this.state.status = 'idle';
     this.state.cycleType = 'work';
     this.state.timeLeft = config.workDuration;
     this.state.totalTime = config.workDuration;
@@ -269,7 +292,7 @@ export class TimerManager implements vscode.Disposable {
     this.emit();
   }
 
-  async setTask(task: string) {
+  setTask(task: string) {
     this.state.currentTask = task;
     this.emit();
   }
@@ -313,7 +336,7 @@ export class TimerManager implements vscode.Disposable {
       return;
     }
 
-    this.emit();
+    this.emit(false);
     this.tickTimer = setTimeout(() => this.tick(), 1000);
   }
 
@@ -364,24 +387,24 @@ export class TimerManager implements vscode.Disposable {
       this.state.timeLeft = config.workDuration;
       this.state.totalTime = config.workDuration;
       this.state.cycleType = 'work';
+      if (config.autoStart) {
+        this.state.status = 'running';
+        this.startTick();
+        this._onDidCompleteCycle.fire('break');
+        this.emit();
+        return;
+      }
       this.state.status = 'idle';
       this._onDidCompleteCycle.fire('break');
       this.emit();
-
-      if (config.autoStart) {
-        this.state.status = 'running';
-        this.state.totalTime = config.workDuration;
-        this.startTick();
-        this.emit();
-      }
     } finally {
       this.completing = false;
     }
   }
 
-  private emit() {
+  private emit(persist = true) {
     this._onDidChangeState.fire({ ...this.state });
-    this.saveState().catch(() => {});
+    if (persist) this.saveState().catch(() => {});
   }
 
   private async saveState() {

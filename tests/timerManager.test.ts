@@ -34,8 +34,6 @@ interface MockStorage {
   get: ReturnType<typeof vi.fn>
   set: ReturnType<typeof vi.fn>
   pushToArray: ReturnType<typeof vi.fn>
-  getWorkspace: ReturnType<typeof vi.fn>
-  setWorkspace: ReturnType<typeof vi.fn>
 }
 
 function createMockStorage(): MockStorage {
@@ -48,8 +46,6 @@ function createMockStorage(): MockStorage {
       arr.push(value)
       store[key] = arr
     }),
-    getWorkspace: vi.fn(),
-    setWorkspace: vi.fn(),
   }
 }
 
@@ -110,7 +106,7 @@ describe('TimerManager', () => {
     timer.start()
     timer.stop()
     timer.pause()
-    expect(timer.getState().status).toBe('stopped')
+    expect(timer.getState().status).toBe('idle')
   })
 
   it('pauses a break and resumes back to break', async () => {
@@ -199,6 +195,29 @@ describe('TimerManager', () => {
     restored.dispose()
   })
 
+  it('does not credit a session after a long gap past the grace window', () => {
+    timer.dispose()
+    void storage.set('timerState', {
+      status: 'running',
+      timeLeft: 60,
+      totalTime: 25 * 60,
+      cycleType: 'work',
+      completedSessions: 0,
+      currentTask: 'overnight',
+      savedAt: Date.now() - 20 * 60 * 1000,
+    })
+
+    const restored = new TimerManager(storage as unknown as Memento)
+    expect(restored.getState()).toMatchObject({
+      status: 'idle',
+      cycleType: 'work',
+      completedSessions: 0,
+      currentTask: 'overnight',
+    })
+    expect(storage.pushToArray).not.toHaveBeenCalled()
+    restored.dispose()
+  })
+
   it('restores a mid-cycle running timer with remaining time', () => {
     timer.dispose()
     void storage.set('timerState', {
@@ -235,7 +254,7 @@ describe('TimerManager', () => {
   it('stops the timer', () => {
     timer.start()
     timer.stop()
-    expect(timer.getState().status).toBe('stopped')
+    expect(timer.getState().status).toBe('idle')
     expect(timer.getState().timeLeft).toBe(25 * 60)
   })
 
@@ -366,7 +385,7 @@ describe('TimerManager', () => {
     timer.start()
     vi.advanceTimersByTime(10000)
     timer.stop()
-    expect(timer.getState().status).toBe('stopped')
+    expect(timer.getState().status).toBe('idle')
 
     timer.start()
     expect(timer.getState().status).toBe('running')
@@ -473,7 +492,7 @@ describe('TimerManager', () => {
     await vi.advanceTimersByTimeAsync(25 * 60 * 1000)
     timer.stop()
     expect(timer.getState()).toMatchObject({
-      status: 'stopped',
+      status: 'idle',
       cycleType: 'work',
       timeLeft: 25 * 60,
       totalTime: 25 * 60,
@@ -490,6 +509,13 @@ describe('TimerManager', () => {
       completedSessions: 1,
       currentTask: 'named',
     })
+  })
+
+  it('start with empty task clears a previous task', () => {
+    timer.start('old')
+    timer.stop()
+    timer.start('')
+    expect(timer.getState().currentTask).toBe('')
   })
 
   it('skipBreak works from a paused break', async () => {
@@ -509,7 +535,7 @@ describe('TimerManager', () => {
   it('setTask emits a state change', () => {
     const listener = vi.fn()
     const disposable = timer.onDidChangeState(listener)
-    void timer.setTask('emitted')
+    timer.setTask('emitted')
     expect(listener).toHaveBeenCalledWith(expect.objectContaining({ currentTask: 'emitted' }))
     disposable.dispose()
   })
@@ -601,7 +627,7 @@ describe('TimerManager', () => {
     cycle.dispose()
   })
 
-  it('syncIdleDuration shows the next focus length while idle or stopped', () => {
+  it('syncIdleDuration shows the next focus length while idle', () => {
     configStore.workDuration = 50
     timer.syncIdleDuration()
     expect(timer.getState()).toMatchObject({
@@ -621,25 +647,25 @@ describe('TimerManager', () => {
     expect(timer.getState()).toMatchObject({ status: 'running', timeLeft: left, totalTime: 25 * 60 })
   })
 
-  it('syncIdleDuration replaces a stopped countdown with the next focus length', () => {
+  it('syncIdleDuration replaces idle countdown with the next focus length', () => {
     timer.start()
     vi.advanceTimersByTime(8000)
     timer.stop()
     configStore.workDuration = 10
     timer.syncIdleDuration()
     expect(timer.getState()).toMatchObject({
-      status: 'stopped',
+      status: 'idle',
       cycleType: 'work',
       timeLeft: 10 * 60,
       totalTime: 10 * 60,
     })
   })
 
-  it('handles start from stopped state', () => {
+  it('handles start after stop', () => {
     timer.start()
     vi.advanceTimersByTime(5000)
     timer.stop()
-    expect(timer.getState().status).toBe('stopped')
+    expect(timer.getState().status).toBe('idle')
 
     timer.start()
     expect(timer.getState().status).toBe('running')

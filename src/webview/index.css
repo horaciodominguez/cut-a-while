@@ -12,8 +12,8 @@
   --border-subtle: color-mix(in srgb, var(--vscode-foreground, #fff) 5%, transparent);
 
   --text: var(--vscode-foreground, #ebebeb);
-  --text-secondary: color-mix(in srgb, var(--text) 55%, transparent);
-  --text-tertiary: color-mix(in srgb, var(--text) 35%, transparent);
+  --text-secondary: color-mix(in srgb, var(--text) 70%, transparent);
+  --text-tertiary: color-mix(in srgb, var(--text) 58%, transparent);
 
   --radius-sm: 8px;
   --radius-md: 12px;

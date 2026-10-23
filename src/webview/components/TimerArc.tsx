@@ -32,7 +32,6 @@ export function TimerArc({ timeLeft, totalTime, stroke, status }: TimerArcProps)
   const clamped = Math.min(Math.max(progress, 0), 1)
   const offset = ARC_LENGTH * (1 - clamped)
   const isPaused = status === 'paused'
-  const isStopped = status === 'stopped'
 
   return (
     <svg
@@ -58,7 +57,6 @@ export function TimerArc({ timeLeft, totalTime, stroke, status }: TimerArcProps)
         strokeDasharray={ARC_LENGTH}
         strokeDashoffset={offset}
         style={{
-          opacity: isStopped ? 0.25 : 1,
           transition: isPaused
             ? 'stroke-dashoffset 0.4s cubic-bezier(0.4, 0, 0.2, 1)'
             : 'stroke-dashoffset 0.9s linear',

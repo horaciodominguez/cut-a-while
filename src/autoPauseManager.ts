@@ -16,7 +16,7 @@ export class AutoPauseManager implements vscode.Disposable {
 
       if (!state.focused) {
         const ts = timer.getState();
-        if (ts.status === 'running' || ts.status === 'break') {
+        if (ts.status === 'running') {
           this.wasRunning = true;
           timer.pause();
         }
