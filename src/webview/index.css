@@ -65,6 +65,44 @@ body {
   overflow-y: auto;
 }
 
+/* Holiday window (Dec 15 – Jan 6): soft solstice / champagne atmosphere */
+.timer-shell.is-seasonal {
+  --break: #2f8f6b;
+}
+
+.timer-shell.is-seasonal::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: min(220px, 45%);
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse 80% 70% at 50% 0%,
+    color-mix(in srgb, #c9a227 12%, transparent),
+    transparent 70%
+  );
+  animation: seasonal-wash-in 0.4s ease-out;
+}
+
+@keyframes seasonal-wash-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.timer-shell.is-seasonal .btn-primary {
+  box-shadow: 0 0 0 1px color-mix(in srgb, #c9a227 35%, transparent);
+}
+
+.timer-shell.is-seasonal.is-cycle-complete::before {
+  background: radial-gradient(
+    ellipse 80% 70% at 50% 0%,
+    color-mix(in srgb, #c9a227 22%, transparent),
+    transparent 70%
+  );
+  transition: background 0.6s ease;
+}
+
 /* ── Header ── */
 .timer-header {
   position: relative;
@@ -314,10 +352,20 @@ body {
   position: relative;
   z-index: 1;
   margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   text-align: center;
   font-size: 11px;
   color: var(--text-tertiary);
   letter-spacing: 0.02em;
+}
+
+.seasonal-note {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.04em;
 }
 
 /* ── Drawer overrides ── */

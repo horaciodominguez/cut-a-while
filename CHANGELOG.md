@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.9] - 2026-12-15
+
+### Added
+
+- Seasonal theme (Dec 15 – Jan 6, local time): soft gold wash, holly break tint, idle note — toggle with `cut-a-while.seasonalTheme` (default on)
+
 ## [0.1.8] - 2026-10-23
 
 ### Fixed

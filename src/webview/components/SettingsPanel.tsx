@@ -15,6 +15,7 @@ interface ExtensionSettings {
   zenMode: boolean
   accent: string
   statusBarAlignment: string
+  seasonalTheme: boolean
   platform?: string
 }
 
@@ -55,6 +56,7 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
     zenMode: false,
     accent: 'blue',
     statusBarAlignment: 'right',
+    seasonalTheme: true,
     platform: undefined,
   })
 
@@ -117,6 +119,12 @@ export function SettingsPanel({ open, onClose, onAccentChange }: SettingsPanelPr
           hint="Hides sidebar and panels while focusing."
           value={settings.zenMode}
           onChange={(v) => updateSetting('zenMode', v)}
+        />
+        <Toggle
+          label="Seasonal theme"
+          hint="Soft holiday look, Dec 15 – Jan 6."
+          value={settings.seasonalTheme}
+          onChange={(v) => updateSetting('seasonalTheme', v)}
         />
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0">

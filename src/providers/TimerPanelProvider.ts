@@ -229,6 +229,7 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider, vscode.Di
           zenMode: config.get<boolean>('zenMode', false),
           accent: config.get<string>('theme.accent', 'blue'),
           statusBarAlignment: config.get<string>('statusBarAlignment', 'right'),
+          seasonalTheme: config.get<boolean>('seasonalTheme', true),
           platform: process.platform,
         },
       });
@@ -320,6 +321,7 @@ export class TimerPanelProvider implements vscode.WebviewViewProvider, vscode.Di
       zenMode: 'zenMode',
       accent: 'theme.accent',
       statusBarAlignment: 'statusBarAlignment',
+      seasonalTheme: 'seasonalTheme',
     };
     return map[key] || key;
   }

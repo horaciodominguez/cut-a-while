@@ -49,6 +49,7 @@ export type HostToWebviewMessage =
         zenMode: boolean;
         accent: string;
         statusBarAlignment: string;
+        seasonalTheme: boolean;
         platform: string;
       };
     }

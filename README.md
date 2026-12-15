@@ -88,6 +88,7 @@ Search **Cut a While** in Settings, or edit `settings.json`:
 | `cut-a-while.soundTheme` | `bell` | `bell` \| `digital` \| `nature` \| `zen` \| `soft` \| `classic` |
 | `cut-a-while.zenMode` | `false` | Enter Zen Mode on focus start (exits on pause/break) |
 | `cut-a-while.statusBarAlignment` | `right` | `left` \| `right` |
+| `cut-a-while.seasonalTheme` | `true` | Soft holiday look from Dec 15 to Jan 6 (local time) |
 | `cut-a-while.theme.accent` | `blue` | Accent for ring, CTA, and UI accents |
 
 Most of these are also editable from the in-panel **Settings** drawer.
@@ -99,6 +100,7 @@ Most of these are also editable from the in-panel **Settings** drawer.
 - **Zen Mode** turns on for a running focus session and turns off on pause, break, or stop.
 - On **Windows**, completion and theme preview use system beeps (one pattern per theme). On **macOS**, host completion uses one system sound. On **Linux**, completion sound needs the panel visible.
 - Task chips **select** a task. The session starts only when you press **Start**.
+- **Seasonal theme** (`cut-a-while.seasonalTheme`, default on) adds a subtle holiday wash Dec 15 – Jan 6. Your accent color stays; turn the setting off to keep the usual look year-round.
 
 ## Architecture
 

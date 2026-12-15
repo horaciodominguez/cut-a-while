@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { isSeasonalWindow, seasonalFooterLine } from '../core/utils/seasonal.ts'
 import { formatSecondsToTime, isLongBreakPhase } from '../core/utils/time.ts'
 import type { WebviewToHostMessage } from '../shared/messages.ts'
 import { TimerArc } from './components/TimerArc.tsx'
@@ -8,7 +9,7 @@ import { playCycleSound, unlockAudio } from './hooks/useSound.ts'
 import { SettingsPanel } from './components/SettingsPanel.tsx'
 import { StatsPanel } from './components/StatsPanel.tsx'
 import { TodoPanel } from './components/TodoPanel.tsx'
-import { applyAccent, accentColor, BREAK_ACCENT } from './theme.ts'
+import { applyAccent, accentColor } from './theme.ts'
 import { getVsCodeState, postMessage, setVsCodeState } from './vscodeApi.ts'
 
 type TimerStatus = 'idle' | 'running' | 'paused' | 'break'
@@ -86,8 +87,11 @@ function App() {
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [soundTheme, setSoundTheme] = useState('bell')
   const [longBreakInterval, setLongBreakInterval] = useState(4)
+  const [seasonalTheme, setSeasonalTheme] = useState(true)
+  const [seasonalPulse, setSeasonalPulse] = useState(false)
   const soundEnabledRef = useRef(soundEnabled)
   const soundThemeRef = useRef(soundTheme)
+  const seasonalPulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   soundEnabledRef.current = soundEnabled
   soundThemeRef.current = soundTheme
 
@@ -125,6 +129,9 @@ function App() {
         if (typeof msg.settings.longBreakInterval === 'number') {
           setLongBreakInterval(Math.max(1, msg.settings.longBreakInterval))
         }
+        if (typeof msg.settings.seasonalTheme === 'boolean') {
+          setSeasonalTheme(msg.settings.seasonalTheme)
+        }
       }
       if (msg.command === 'todosUpdate') setTodos(msg.todos)
       if (msg.command === 'openStats') {
@@ -139,13 +146,21 @@ function App() {
           msg.type,
           msg.preview === true ? true : soundEnabledRef.current,
         )
+        if (msg.preview !== true) {
+          if (seasonalPulseTimer.current) clearTimeout(seasonalPulseTimer.current)
+          setSeasonalPulse(true)
+          seasonalPulseTimer.current = setTimeout(() => setSeasonalPulse(false), 600)
+        }
       }
     }
     window.addEventListener('message', handler)
     postMessage({ command: 'getState' })
     postMessage({ command: 'getSettings' })
     postMessage({ command: 'getTodos' })
-    return () => window.removeEventListener('message', handler)
+    return () => {
+      window.removeEventListener('message', handler)
+      if (seasonalPulseTimer.current) clearTimeout(seasonalPulseTimer.current)
+    }
   }, [handleAccentChange])
 
   useEffect(() => {
@@ -208,13 +223,21 @@ function App() {
   const timeStr = formatSecondsToTime(state.timeLeft)
   const accentHex = accentColor(accent)
   const phaseColor = isBreak ? 'var(--break)' : accentHex
-  const arcStroke = isBreak ? BREAK_ACCENT : accentHex
+  const arcStroke = isBreak ? 'var(--break)' : accentHex
   // Same order as Tasks drawer (oldest first), last 5 pending.
   const recentTodos = [...pendingTodos].sort((a, b) => a.createdAt - b.createdAt).slice(-5)
   const dotsColor = arcStroke
+  const seasonalActive = seasonalTheme && isSeasonalWindow()
+  const seasonalNote = seasonalActive && state.status === 'idle' ? seasonalFooterLine() : null
+
+  const shellClass = [
+    'timer-shell',
+    seasonalActive ? 'is-seasonal' : '',
+    seasonalActive && seasonalPulse ? 'is-cycle-complete' : '',
+  ].filter(Boolean).join(' ')
 
   return (
-    <div className="timer-shell">
+    <div className={shellClass}>
       <header className="timer-header">
         <nav className="header-actions" aria-label="Panel navigation">
           <button className="icon-btn" onClick={() => openPanel('settings')} aria-label="Settings" title="Settings" aria-pressed={settingsOpen}>
@@ -369,9 +392,14 @@ function App() {
         </div>
       </div>
 
-      {todayCount > 0 && (
+      {(todayCount > 0 || seasonalNote) && (
         <footer className="timer-footer">
-          {todayCount} pomodoro{todayCount !== 1 ? 's' : ''} today
+          {todayCount > 0 && (
+            <span>
+              {todayCount} pomodoro{todayCount !== 1 ? 's' : ''} today
+            </span>
+          )}
+          {seasonalNote && <span className="seasonal-note">{seasonalNote}</span>}
         </footer>
       )}
     </div>

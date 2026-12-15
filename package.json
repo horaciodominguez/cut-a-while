@@ -2,7 +2,7 @@
   "name": "cut-a-while",
   "displayName": "Cut a While",
   "description": "Pomodoro timer for VS Code — stay focused, track your flow",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "publisher": "horaciodominguez",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -161,6 +161,11 @@
             "right"
           ],
           "description": "Alignment of the timer in the status bar"
+        },
+        "cut-a-while.seasonalTheme": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apply a subtle holiday look from Dec 15 to Jan 6 (local time)"
         },
         "cut-a-while.theme.accent": {
           "type": "string",
